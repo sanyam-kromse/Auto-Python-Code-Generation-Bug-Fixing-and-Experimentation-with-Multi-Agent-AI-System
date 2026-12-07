@@ -31,7 +31,17 @@ class State(TypedDict):
 @tool
 def run_command(command: str) -> str:
     """Executes a shell command and returns its output."""
-    result = subprocess.run(shlex.split(command), shell=True, capture_output=True, text=True)
+    try:
+        args = shlex.split(command, posix=(os.name != "nt"))
+    except ValueError as e:
+        return f"Error: could not parse command: {e}"
+    if not args:
+        return "Error: empty command"
+    try:
+        # shell=False: no shell interpretation of metacharacters (;, &&, |, $(), etc.)
+        result = subprocess.run(args, shell=False, capture_output=True, text=True, timeout=300)
+    except (OSError, subprocess.SubprocessError) as e:
+        return f"Error: failed to run command: {e}"
     return (result.stdout or "") + (result.stderr or "")
 
 @tool
